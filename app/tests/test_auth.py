@@ -85,6 +85,7 @@ def test_production_startup_requires_secure_api_key():
 
     # Development configuration remains usable
     dev_settings = Settings(
+        _env_file=None,
         APP_ENV="development",
         DATABASE_URL="postgresql://user:pass@localhost/db",
         GROQ_API_KEY="gsk_test",

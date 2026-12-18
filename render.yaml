@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: insureassist-ai-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: VECTOR_BACKEND
+        value: pgvector
+      - key: DOCUMENT_STORAGE_BACKEND
+        value: postgres
+      - key: EMBEDDING_BACKEND
+        value: fastembed
+      - key: EMBEDDING_MODEL
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: ACTIVE_EMBEDDING_TABLE
+        value: policy_chunks_v2
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

@@ -15,3 +15,6 @@ st_vecs.json
 
 .idea/
 .vscode/
+
+frontend/node_modules/
+frontend/dist/

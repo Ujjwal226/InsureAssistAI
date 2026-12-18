@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "InsureAssist AI"
     APP_ENV: str = "development"
     DEBUG: bool = True
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    RATE_LIMIT_PER_MINUTE: int = 60
 
     DATABASE_URL: str
 
