@@ -1,3 +1,6 @@
+from typing import Optional
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,13 +16,33 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-20b"
 
     JWT_SECRET: str
+    API_KEY: str = "dev-local-api-key"
 
     EMBEDDING_MODEL: str = (
         "sentence-transformers/all-MiniLM-L6-v2"
     )
+    EMBEDDING_BACKEND: str = "fastembed"
+    ACTIVE_EMBEDDING_TABLE: str = "policy_chunks"
 
     CHROMA_DIRECTORY: str = "./chroma_db"
     VECTOR_BACKEND: str = "chroma"
+
+    DOCUMENT_STORAGE_BACKEND: str = "local"
+    DOCUMENT_STORAGE_LOCAL_DIRECTORY: str = "./uploads/policies"
+    R2_ACCOUNT_ID: Optional[str] = None
+    R2_ACCESS_KEY_ID: Optional[str] = None
+    R2_SECRET_ACCESS_KEY: Optional[str] = None
+    R2_BUCKET_NAME: Optional[str] = None
+    R2_ENDPOINT_URL: Optional[str] = None
+    R2_REGION: str = "auto"
+    R2_PRESIGNED_URL_EXPIRY_SECONDS: int = 300
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.APP_ENV.lower() == "production":
+            if not self.API_KEY or self.API_KEY in {"dev-local-api-key", "change-me", "your-secure-api-key"}:
+                raise ValueError("API_KEY must be set to a secure value in production.")
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",
