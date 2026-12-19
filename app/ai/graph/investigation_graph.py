@@ -177,7 +177,10 @@ def build_investigation_graph(
             "Analyze the claim using ONLY the provided verified facts and policy excerpts. "
             "Treat Required Documents, Submitted Documents, and Missing Documents as authoritative facts. "
             "NEVER contradict verified structured facts or claim that a submitted document is missing. "
-            "Distinguish clearly between submitted documents, missing documents, and documents needing verification. "
+            "Distinguish clearly between submitted documents, documents missing from the records available to the system, and documents needing verification. "
+            "Clearly distinguish the existing claim status from this advisory investigation. "
+            "Label any financial explanation (such as deductibles or coinsurance rates not explicitly stated in retrieved evidence) as a possibility, not a verified calculation. "
+            "Preserve uncertainty when timeline dates (such as hospital discharge or submission dates) are unavailable. "
             "Do NOT approve, reject, or settle the claim. Do NOT invent citations or clauses. "
             "Respond ONLY with a valid JSON object matching this schema:\n"
             '{"relevant_policy_clauses": [str], "coverage_considerations": [str], '
@@ -324,9 +327,14 @@ def build_investigation_graph(
             )
         if state.get("document_completion_percentage") is not None:
             verified_facts.append(
-                f"Document completeness is {state['document_completion_percentage']}% "
-                f"({len(state.get('missing_documents', []))} missing)."
+                f"Document completeness in system records is {state['document_completion_percentage']}% "
+                f"({len(state.get('missing_documents', []))} missing from records available to the system)."
             )
+
+        limitations = list(state.get("limitations", []))
+        advisory_note = "This investigation is advisory only and does not modify the claim's status."
+        if advisory_note not in limitations:
+            limitations.append(advisory_note)
 
         ai_raw = state.get("ai_analysis")
         ai_obj = LLMAnalysisOutput(**ai_raw) if ai_raw else None
@@ -357,7 +365,7 @@ def build_investigation_graph(
             human_review_required=bool(state.get("human_review_required", False)),
             escalation_created=bool(state.get("escalation_created", False)),
             escalation_id=state.get("escalation_id"),
-            limitations=state.get("limitations", []),
+            limitations=limitations,
         )
         return {"report": report.model_dump(mode="json")}
 

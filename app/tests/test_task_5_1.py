@@ -158,7 +158,9 @@ def test_valid_llm_response_preserved_and_failure_safe(db_session: Session):
     graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=valid_llm)
     res = graph.invoke({"claim_id": str(claim.id), "question": "Investigate."})
     assert res["report"]["potential_concerns"] == ["driver_license and damage_photo are still missing."]
-    assert res["report"]["limitations"] == []
+    assert res["report"]["limitations"] == [
+        "This investigation is advisory only and does not modify the claim's status."
+    ]
 
     # LLM failure still triggers safe human-review
     failing_llm = MagicMock()

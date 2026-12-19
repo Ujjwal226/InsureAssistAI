@@ -12,7 +12,7 @@ class EmbeddingService:
         model_name: str | None = None,
         backend: str | None = None,
     ) -> None:
-        self.model_name = model_name or settings.EMBEDDING_MODEL
+        self.model_name = (model_name or settings.EMBEDDING_MODEL).strip()
         self.backend = (backend or settings.EMBEDDING_BACKEND).lower()
         self._model: Any = None
 
