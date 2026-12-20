@@ -45,6 +45,12 @@ class Settings(BaseSettings):
         if self.APP_ENV.lower() == "production":
             if not self.API_KEY or self.API_KEY in {"dev-local-api-key", "change-me", "your-secure-api-key"}:
                 raise ValueError("API_KEY must be set to a secure value in production.")
+            if (
+                not self.JWT_SECRET
+                or len(self.JWT_SECRET.encode("utf-8")) < 32
+                or self.JWT_SECRET in {"change-me", "secret", "dev-secret", "your-jwt-secret"}
+            ):
+                raise ValueError("JWT_SECRET must be at least 32 bytes and set to a secure value in production.")
         return self
 
     model_config = SettingsConfigDict(

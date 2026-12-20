@@ -19,6 +19,8 @@ services:
         value: sentence-transformers/all-MiniLM-L6-v2
       - key: ACTIVE_EMBEDDING_TABLE
         value: policy_chunks_v2
+      - key: REFRESH_COOKIE_SAMESITE
+        value: none
       - key: DATABASE_URL
         sync: false
       - key: GROQ_API_KEY

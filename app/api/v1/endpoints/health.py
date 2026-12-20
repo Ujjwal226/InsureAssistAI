@@ -31,7 +31,7 @@ def readiness_check(db: Session = Depends(get_db)):
         }
 
     except Exception as exc:
-        logger.exception("Readiness check failed: %s", type(exc).__name__)
+        logger.warning("Readiness check failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=503,
             detail="Database connection unavailable"
