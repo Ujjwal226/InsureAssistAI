@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.ai.retrieval.vector_store import PgVectorStore
 from app.core.config import settings
-from app.core.database import engine
 from app.models.policy_chunk import PolicyChunk
 from app.models.policy_chunk_v2 import PolicyChunkV2
 from app.models.policy_document import PolicyDocument
@@ -19,19 +18,6 @@ from app.services.customer_service import CustomerService
 from app.services.policy_service import PolicyService
 from app.services.storage import PostgresDocumentStorage
 from scripts.reindex_pgvector_fastembed import reindex_documents
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
 
 
 def test_policy_chunk_v2_schema_and_version_switching(monkeypatch):

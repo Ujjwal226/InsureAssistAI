@@ -17,7 +17,6 @@ from app.ai.tools.business_tools import (
     validate_claim_ownership,
 )
 from app.ai.tools.langchain_tools import build_business_tools
-from app.core.database import engine
 from app.models.claim import Claim
 from app.schemas.claim import ClaimCreate
 from app.schemas.customer import CustomerCreate
@@ -25,19 +24,6 @@ from app.schemas.policy import PolicyCreate
 from app.services.claim_service import ClaimService
 from app.services.customer_service import CustomerService
 from app.services.policy_service import PolicyService
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
 
 
 def _seed_graph(db: Session):
@@ -190,7 +176,7 @@ def test_privacy_minimization_and_logging(db_session: Session, caplog):
     assert "premium" not in p_out
 
     # LangChain adapters preserve minimized outputs
-    tools = {t.name: t for t in build_business_tools(db=db_session, retriever=MagicMock())}
+    tools = {t.name: t for t in build_business_tools(db=db_session, retriever=MagicMock(), user_id=uuid4())}
     lc_c = tools["get_customer_details"].invoke({"customer_id": str(customer.id)})
     lc_p = tools["get_policy_details"].invoke({"policy_id": str(policy.id)})
     assert "email" not in lc_c

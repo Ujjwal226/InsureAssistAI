@@ -14,38 +14,9 @@ from app.ai.ingestion.text_splitter import RecursiveCharacterTextSplitter
 from app.ai.retrieval.hybrid_retriever import HybridRetriever
 from app.ai.retrieval.vector_store import ChromaVectorStore
 from app.core.config import settings
-from app.core.database import engine, get_db
-from app.main import app
 from app.schemas.policy_document import PolicyQueryRequest
 from app.services.policy_document_service import PolicyDocumentService
 from app.services.rag_service import NO_EVIDENCE_MESSAGE, RAGService
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
-
-
-@pytest.fixture()
-def client(db_session: Session):
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app, headers={"Authorization": f"Bearer {settings.API_KEY}"}) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
 
 
 @pytest.fixture()
@@ -54,15 +25,17 @@ def temp_vector_store(tmp_path: Path) -> ChromaVectorStore:
 
 
 def _create_customer_and_policy(client: TestClient, policy_type: str = "motor") -> tuple[str, str]:
-    cust = client.post(
+    cust_resp = client.post(
         "/api/v1/customers",
         json={
             "full_name": "RAG Test User",
             "email": f"rag_{uuid4().hex[:8]}@example.com",
         },
-    ).json()
+    )
+    assert cust_resp.status_code == 201, cust_resp.text
+    cust = cust_resp.json()
     today = date.today()
-    pol = client.post(
+    pol_resp = client.post(
         "/api/v1/policies",
         json={
             "customer_id": cust["id"],
@@ -75,7 +48,9 @@ def _create_customer_and_policy(client: TestClient, policy_type: str = "motor") 
             "start_date": today.isoformat(),
             "end_date": (today + timedelta(days=365)).isoformat(),
         },
-    ).json()
+    )
+    assert pol_resp.status_code == 201, pol_resp.text
+    pol = pol_resp.json()
     return cust["id"], pol["id"]
 
 

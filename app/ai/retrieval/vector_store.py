@@ -91,8 +91,17 @@ class ChromaVectorStore(BaseVectorStore):
         top_k: int = 5,
         policy_id: Optional[str] = None,
         version: Optional[int] = None,
+        policy_ids: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
+        if policy_ids is not None and len(policy_ids) == 0:
+            return []
         where = self._build_where(policy_id=policy_id, version=version)
+        if policy_id is None and policy_ids is not None:
+            in_filter = {"policy_id": {"$in": [str(pid) for pid in policy_ids]}}
+            if where is None:
+                where = in_filter
+            else:
+                where = {"$and": [where, in_filter]}
         count = self._collection.count()
         if count == 0:
             return []
@@ -223,8 +232,12 @@ class PgVectorStore(BaseVectorStore):
         top_k: int = 5,
         policy_id: Optional[str] = None,
         version: Optional[int] = None,
+        policy_ids: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
         from sqlalchemy import select
+
+        if policy_ids is not None and len(policy_ids) == 0:
+            return []
 
         Model = self._model
         session = self._session_factory()
@@ -233,6 +246,8 @@ class PgVectorStore(BaseVectorStore):
             stmt = select(Model, distance_expr)
             if policy_id is not None:
                 stmt = stmt.where(Model.policy_id == str(policy_id))
+            elif policy_ids is not None:
+                stmt = stmt.where(Model.policy_id.in_([str(pid) for pid in policy_ids]))
             if version is not None:
                 stmt = stmt.where(Model.version == int(version))
             stmt = stmt.order_by(distance_expr).limit(top_k)

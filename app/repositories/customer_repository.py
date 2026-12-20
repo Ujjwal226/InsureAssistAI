@@ -17,14 +17,23 @@ class CustomerRepository:
         self.db.refresh(customer)
         return customer
 
-    def get_by_id(self, customer_id: UUID) -> Optional[Customer]:
+    def get_by_id(
+        self, customer_id: UUID, user_id: Optional[UUID] = None
+    ) -> Optional[Customer]:
         stmt = select(Customer).where(Customer.id == customer_id)
+        if user_id is not None:
+            stmt = stmt.where(Customer.user_id == user_id)
         return self.db.scalar(stmt)
 
     def get_by_email(self, email: str) -> Optional[Customer]:
         stmt = select(Customer).where(Customer.email == email)
         return self.db.scalar(stmt)
 
-    def list_all(self, skip: int = 0, limit: int = 100) -> list[Customer]:
-        stmt = select(Customer).order_by(Customer.created_at.desc()).offset(skip).limit(limit)
+    def list_all(
+        self, skip: int = 0, limit: int = 100, user_id: Optional[UUID] = None
+    ) -> list[Customer]:
+        stmt = select(Customer)
+        if user_id is not None:
+            stmt = stmt.where(Customer.user_id == user_id)
+        stmt = stmt.order_by(Customer.created_at.desc()).offset(skip).limit(limit)
         return list(self.db.scalars(stmt).all())

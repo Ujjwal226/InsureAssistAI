@@ -1,3 +1,4 @@
+from typing import Optional
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -29,8 +30,13 @@ class DocumentService:
         self.claim_repo = ClaimRepository(db)
         self.policy_repo = PolicyRepository(db)
 
-    def submit_document(self, claim_id: UUID, payload: ClaimDocumentCreate) -> ClaimDocument:
-        claim = self.claim_repo.get_by_id(claim_id)
+    def submit_document(
+        self,
+        claim_id: UUID,
+        payload: ClaimDocumentCreate,
+        user_id: Optional[UUID] = None,
+    ) -> ClaimDocument:
+        claim = self.claim_repo.get_by_id(claim_id, user_id=user_id)
         if claim is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -43,8 +49,10 @@ class DocumentService:
         self.db.refresh(created)
         return created
 
-    def get_claim_documents_summary(self, claim_id: UUID) -> ClaimDocumentsSummaryResponse:
-        claim = self.claim_repo.get_by_id(claim_id)
+    def get_claim_documents_summary(
+        self, claim_id: UUID, user_id: Optional[UUID] = None
+    ) -> ClaimDocumentsSummaryResponse:
+        claim = self.claim_repo.get_by_id(claim_id, user_id=user_id)
         if claim is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

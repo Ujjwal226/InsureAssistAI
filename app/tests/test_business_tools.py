@@ -25,7 +25,6 @@ from app.ai.tools.business_tools import (
     get_submitted_documents,
     search_policy_documents,
 )
-from app.core.database import engine
 from app.schemas.claim import ClaimCreate
 from app.schemas.claim_document import ClaimDocumentCreate
 from app.schemas.customer import CustomerCreate
@@ -35,19 +34,6 @@ from app.services.customer_service import CustomerService
 from app.services.document_service import DocumentService
 from app.services.policy_document_service import PolicyDocumentService
 from app.services.policy_service import PolicyService
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
 
 
 def _seed_claim_graph(db: Session, policy_type: str = "motor"):

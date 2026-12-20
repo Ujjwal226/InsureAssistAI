@@ -53,6 +53,20 @@ async def rate_limit_middleware(request: Request, call_next):
     return await call_next(request)
 
 
+@app.middleware("http")
+async def docs_csp_middleware(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.jsdelivr.net; "
+            "font-src 'self' data: https://cdn.jsdelivr.net;"
+        )
+    return response
+
+
 app.include_router(
     api_router,
     prefix="/api/v1",

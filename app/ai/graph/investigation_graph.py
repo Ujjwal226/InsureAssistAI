@@ -60,8 +60,11 @@ def build_investigation_graph(
     db: Session,
     retriever: Optional[HybridRetriever] = None,
     llm_provider: Optional[GroqProvider] = None,
+    user_id: Optional[UUID] = None,
 ):
     """Build and compile the LangGraph StateGraph for claim investigation."""
+    if user_id is None:
+        raise ValueError("Authenticated user_id is required to build investigation graph.")
     active_llm = llm_provider or GroqProvider()
 
     def validate_input_node(state: InvestigationState) -> dict[str, Any]:

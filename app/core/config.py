@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     JWT_SECRET: str
     API_KEY: str = "dev-local-api-key"
+    REFRESH_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
     EMBEDDING_MODEL: str = (
         "sentence-transformers/all-MiniLM-L6-v2"

@@ -1,5 +1,7 @@
 import React from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Layout } from "./components/Layout";
 import { DashboardPage } from "./pages/DashboardPage";
 import { CustomersPage } from "./pages/CustomersPage";
@@ -11,23 +13,38 @@ import { ClaimDetailsPage } from "./pages/ClaimDetailsPage";
 import { DocumentsPage } from "./pages/DocumentsPage";
 import { PolicyAssistantPage } from "./pages/PolicyAssistantPage";
 import { ClaimInvestigationPage } from "./pages/ClaimInvestigationPage";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
 
 export const App: React.FC = () => (
   <BrowserRouter>
-    <Layout>
+    <AuthProvider>
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/customers" element={<CustomersPage />} />
-        <Route path="/customers/:id" element={<CustomerDetailsPage />} />
-        <Route path="/policies" element={<PoliciesPage />} />
-        <Route path="/policies/:id" element={<PolicyDetailsPage />} />
-        <Route path="/claims" element={<ClaimsPage />} />
-        <Route path="/claims/:id" element={<ClaimDetailsPage />} />
-        <Route path="/documents" element={<DocumentsPage />} />
-        <Route path="/assistant" element={<PolicyAssistantPage />} />
-        <Route path="/investigate" element={<ClaimInvestigationPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/*"
+          element={
+            <ProtectedRoute>
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/customers" element={<CustomersPage />} />
+                  <Route path="/customers/:id" element={<CustomerDetailsPage />} />
+                  <Route path="/policies" element={<PoliciesPage />} />
+                  <Route path="/policies/:id" element={<PolicyDetailsPage />} />
+                  <Route path="/claims" element={<ClaimsPage />} />
+                  <Route path="/claims/:id" element={<ClaimDetailsPage />} />
+                  <Route path="/documents" element={<DocumentsPage />} />
+                  <Route path="/assistant" element={<PolicyAssistantPage />} />
+                  <Route path="/investigate" element={<ClaimInvestigationPage />} />
+                </Routes>
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
       </Routes>
-    </Layout>
+    </AuthProvider>
   </BrowserRouter>
 );
 

@@ -13,7 +13,6 @@ from app.ai.tools.business_tools import (
     get_missing_documents,
 )
 from app.ai.tools.langchain_tools import build_business_tools
-from app.core.database import engine
 from app.models.escalation import Escalation
 from app.models.policy import Policy
 from app.schemas.claim import ClaimCreate
@@ -26,19 +25,6 @@ from app.services.customer_service import CustomerService
 from app.services.document_service import DocumentService
 from app.services.escalation_service import EscalationService
 from app.services.policy_service import PolicyService
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
 
 
 def _seed_claim(db: Session, policy_type: str = "motor"):
@@ -158,7 +144,7 @@ def test_langchain_session_factory_lifecycle():
     mock_session = MagicMock(spec=Session)
     mock_factory = MagicMock(return_value=mock_session)
 
-    tools = {t.name: t for t in build_business_tools(session_factory=mock_factory)}
+    tools = {t.name: t for t in build_business_tools(session_factory=mock_factory, user_id=uuid4())}
     tools["get_claim_status"].invoke({"claim_id": str(uuid4())})
 
     mock_factory.assert_called_once()

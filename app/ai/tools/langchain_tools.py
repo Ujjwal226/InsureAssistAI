@@ -29,13 +29,16 @@ def build_business_tools(
     db: Optional[Session] = None,
     retriever: Optional[HybridRetriever] = None,
     session_factory: Optional[Callable[[], Session]] = None,
+    user_id: Optional[UUID] = None,
 ) -> list[StructuredTool]:
     """
     Build all nine LangChain-compatible StructuredTool instances.
 
-    Infrastructure dependencies (db, retriever, session_factory) are bound via
-    closures and never exposed in the model-visible tool schemas.
+    Infrastructure dependencies (db, retriever, session_factory, user_id) are
+    bound via closures and never exposed in the model-visible tool schemas.
     """
+    if user_id is None:
+        raise ValueError("Authenticated user_id is required to build business tools.")
     factory = session_factory or SessionLocal
 
     @contextmanager

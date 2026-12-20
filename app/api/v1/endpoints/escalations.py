@@ -4,7 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.models.user import User
 from app.schemas.escalation import EscalationResponse
 from app.services.escalation_service import EscalationService
 
@@ -18,12 +20,14 @@ def list_escalations(
     claim_id: Optional[UUID] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return EscalationService(db).list_escalations(
         skip=skip,
         limit=limit,
         claim_id=claim_id,
         status_filter=status_filter,
+        user_id=current_user.id,
     )
 
 
@@ -31,5 +35,6 @@ def list_escalations(
 def get_escalation(
     id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return EscalationService(db).get_escalation(id)
+    return EscalationService(db).get_escalation(id, user_id=current_user.id)

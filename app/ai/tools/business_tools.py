@@ -226,6 +226,8 @@ def search_policy_documents(
     version: Optional[int] = None,
     top_k: int = 5,
     retriever: Optional[HybridRetriever] = None,
+    db: Optional[Session] = None,
+    user_id: Optional[UUID] = None,
 ) -> dict[str, Any]:
     """Search policy documents using hybrid retrieval, strictly scoped to policy_id."""
     parsed, err = _parse_input(
@@ -237,6 +239,12 @@ def search_policy_documents(
     )
     if err:
         return err
+
+    if user_id is not None and db is not None:
+        try:
+            PolicyService(db).get_policy(parsed.policy_id, user_id=user_id)
+        except Exception:
+            return {"found": False, "error": f"Policy '{parsed.policy_id}' not found."}
 
     active_retriever = retriever or HybridRetriever()
     chunks = active_retriever.retrieve(
@@ -355,6 +363,7 @@ def create_claim_escalation(
     reason: str,
     description: Optional[str] = None,
     priority: str = "medium",
+    user_id: Optional[UUID] = None,
 ) -> dict[str, Any]:
     """Create a claim escalation record without modifying claim status."""
     parsed, err = _parse_input(
@@ -366,6 +375,12 @@ def create_claim_escalation(
     )
     if err:
         return err
+
+    if user_id is not None:
+        try:
+            ClaimService(db).get_claim(parsed.claim_id, user_id=user_id)
+        except Exception:
+            return {"created": False, "error": f"Claim '{parsed.claim_id}' not found."}
 
     full_reason = parsed.reason if not parsed.description else f"{parsed.reason} | {parsed.description}"
     try:

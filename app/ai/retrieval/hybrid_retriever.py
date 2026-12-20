@@ -30,13 +30,17 @@ class HybridRetriever:
         top_k: int = 5,
         policy_id: Optional[str] = None,
         version: Optional[int] = None,
+        policy_ids: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
+        if policy_ids is not None and len(policy_ids) == 0:
+            return []
         query_embedding = self.embedding_service.embed_query(query)
         return self.vector_store.query(
             query_embedding=query_embedding,
             top_k=top_k,
             policy_id=policy_id,
             version=version,
+            policy_ids=policy_ids,
         )
 
     def bm25_search(
@@ -45,11 +49,19 @@ class HybridRetriever:
         top_k: int = 5,
         policy_id: Optional[str] = None,
         version: Optional[int] = None,
+        policy_ids: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
+        if policy_ids is not None and len(policy_ids) == 0:
+            return []
         corpus_chunks = self.vector_store.get_chunks_by_filter(
             policy_id=policy_id,
             version=version,
         )
+        if policy_ids is not None:
+            allowed = {str(pid) for pid in policy_ids}
+            corpus_chunks = [
+                c for c in corpus_chunks if str(c["metadata"].get("policy_id", "")) in allowed
+            ]
         if not corpus_chunks:
             return []
 
@@ -81,19 +93,25 @@ class HybridRetriever:
         policy_id: Optional[str] = None,
         version: Optional[int] = None,
         relevance_threshold: float = 0.0,
+        policy_ids: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
+        if policy_ids is not None and len(policy_ids) == 0:
+            return []
+
         fetch_k = max(top_k * 2, 10)
         semantic_results = self.semantic_search(
             query=query,
             top_k=fetch_k,
             policy_id=policy_id,
             version=version,
+            policy_ids=policy_ids,
         )
         bm25_results = self.bm25_search(
             query=query,
             top_k=fetch_k,
             policy_id=policy_id,
             version=version,
+            policy_ids=policy_ids,
         )
 
         rrf_scores: dict[str, float] = {}

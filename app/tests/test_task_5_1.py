@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.ai.graph.investigation_graph import build_investigation_graph
 from app.ai.llm.groq_provider import LLMProviderError
-from app.core.database import engine
 from app.schemas.claim import ClaimCreate
 from app.schemas.claim_document import ClaimDocumentCreate
 from app.schemas.customer import CustomerCreate
@@ -18,19 +17,6 @@ from app.services.claim_service import ClaimService
 from app.services.customer_service import CustomerService
 from app.services.document_service import DocumentService
 from app.services.policy_service import PolicyService
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
 
 
 def _seed_clm_2026_0001_like(db: Session):
@@ -113,7 +99,7 @@ def test_clm_2026_0001_contradiction_detected_and_sanitized(db_session: Session)
         }
     )
 
-    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=contradictory_llm)
+    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=contradictory_llm, user_id=uuid4())
     res = graph.invoke({"claim_id": str(claim.id), "question": "Investigate missing documents."})
     report = res["report"]
 
@@ -155,7 +141,7 @@ def test_valid_llm_response_preserved_and_failure_safe(db_session: Session):
             "uncertainty_notes": [],
         }
     )
-    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=valid_llm)
+    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=valid_llm, user_id=uuid4())
     res = graph.invoke({"claim_id": str(claim.id), "question": "Investigate."})
     assert res["report"]["potential_concerns"] == ["driver_license and damage_photo are still missing."]
     assert res["report"]["limitations"] == [
@@ -165,7 +151,7 @@ def test_valid_llm_response_preserved_and_failure_safe(db_session: Session):
     # LLM failure still triggers safe human-review
     failing_llm = MagicMock()
     failing_llm.chat_completion.side_effect = LLMProviderError("Timeout", status_code=504)
-    graph_fail = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=failing_llm)
+    graph_fail = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=failing_llm, user_id=uuid4())
     res_fail = graph_fail.invoke({"claim_id": str(claim.id), "question": "Investigate."})
     assert res_fail["report"]["investigation_status"] == "needs_human_review"
     assert res_fail["report"]["human_review_required"] is True

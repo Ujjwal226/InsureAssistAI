@@ -55,13 +55,14 @@ def test_protected_endpoints_reject_missing_and_invalid_api_key(method: str, pat
 
 
 def test_valid_api_key_allows_access(monkeypatch):
+    """Legacy API_KEY must be rejected (401) on JWT-protected business routes."""
     monkeypatch.setattr(settings, "API_KEY", "test-secret-key-123")
     with TestClient(app) as client:
         resp = client.get(
             "/api/v1/customers",
             headers={"Authorization": "Bearer test-secret-key-123"},
         )
-        assert resp.status_code == 200
+        assert resp.status_code == 401
         assert "test-secret-key-123" not in resp.text
 
 

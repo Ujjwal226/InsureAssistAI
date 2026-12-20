@@ -8,6 +8,8 @@ from app.models.policy_chunk import PolicyChunk
 from app.models.policy_chunk_v2 import PolicyChunkV2
 from app.models.policy_document import PolicyDocument
 from app.models.policy_document_blob import PolicyDocumentBlob
+from app.models.refresh_token import RefreshToken
+from app.models.user import User
 
 __all__ = [
     "AuditLog",
@@ -20,4 +22,6 @@ __all__ = [
     "PolicyChunkV2",
     "PolicyDocument",
     "PolicyDocumentBlob",
+    "RefreshToken",
+    "User",
 ]

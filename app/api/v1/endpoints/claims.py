@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.ai.graph.investigation_graph import build_investigation_graph
+from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.models.user import User
 from app.models.audit_log import AuditLog
 from app.schemas.claim import ClaimCreate, ClaimResponse, ClaimStatusUpdate
 from app.schemas.claim_document import (
@@ -24,8 +26,9 @@ router = APIRouter(prefix="/claims", tags=["Claims"])
 def create_claim(
     payload: ClaimCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return ClaimService(db).create_claim(payload)
+    return ClaimService(db).create_claim(payload, user_id=current_user.id)
 
 
 @router.get("", response_model=list[ClaimResponse])
@@ -36,6 +39,7 @@ def list_claims(
     policy_id: Optional[UUID] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return ClaimService(db).list_claims(
         skip=skip,
@@ -43,6 +47,7 @@ def list_claims(
         customer_id=customer_id,
         policy_id=policy_id,
         status_filter=status_filter,
+        user_id=current_user.id,
     )
 
 
@@ -50,8 +55,9 @@ def list_claims(
 def get_claim(
     id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return ClaimService(db).get_claim(id)
+    return ClaimService(db).get_claim(id, user_id=current_user.id)
 
 
 @router.patch("/{id}/status", response_model=ClaimResponse)
@@ -59,8 +65,9 @@ def update_claim_status(
     id: UUID,
     payload: ClaimStatusUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return ClaimService(db).update_claim_status(id, payload)
+    return ClaimService(db).update_claim_status(id, payload, user_id=current_user.id)
 
 
 @router.post(
@@ -73,8 +80,9 @@ def submit_claim_document(
     id: UUID,
     payload: ClaimDocumentCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return DocumentService(db).submit_document(id, payload)
+    return DocumentService(db).submit_document(id, payload, user_id=current_user.id)
 
 
 @router.get(
@@ -85,8 +93,9 @@ def submit_claim_document(
 def get_claim_documents(
     id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return DocumentService(db).get_claim_documents_summary(id)
+    return DocumentService(db).get_claim_documents_summary(id, user_id=current_user.id)
 
 
 @router.post(
@@ -98,8 +107,12 @@ def investigate_claim(
     claim_id: UUID,
     payload: ClaimInvestigationRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    graph = build_investigation_graph(db=db)
+    # Enforce claim ownership before invoking LangGraph
+    ClaimService(db).get_claim(claim_id, user_id=current_user.id)
+
+    graph = build_investigation_graph(db=db, user_id=current_user.id)
     result = graph.invoke(
         {
             "claim_id": str(claim_id),
@@ -125,7 +138,6 @@ def investigate_claim(
             detail=result.get("error_detail", "Invalid claim-policy-customer relationship."),
         )
 
-    # Best-effort audit logging (never fails or duplicates escalations)
     try:
         audit = AuditLog(
             entity_type="claim",

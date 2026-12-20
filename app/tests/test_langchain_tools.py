@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.ai.tools.langchain_tools import build_business_tools
-from app.core.database import engine
 from app.schemas.claim import ClaimCreate
 from app.schemas.customer import CustomerCreate
 from app.schemas.policy import PolicyCreate
@@ -29,19 +28,6 @@ EXPECTED_TOOL_NAMES = [
     "search_policy_documents",
     "create_claim_escalation",
 ]
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
 
 
 def _seed_claim_graph(db: Session):
@@ -80,7 +66,7 @@ def _seed_claim_graph(db: Session):
 
 def test_tools_are_valid_langchain_tools_and_hide_infrastructure(db_session: Session):
     mock_retriever = MagicMock()
-    tools = build_business_tools(db=db_session, retriever=mock_retriever)
+    tools = build_business_tools(db=db_session, retriever=mock_retriever, user_id=uuid4())
 
     assert len(tools) == 9
     names = [t.name for t in tools]
@@ -117,7 +103,7 @@ def test_tool_execution_and_json_serializability(db_session: Session):
         }
     ]
 
-    tools = {t.name: t for t in build_business_tools(db=db_session, retriever=mock_retriever)}
+    tools = {t.name: t for t in build_business_tools(db=db_session, retriever=mock_retriever, user_id=uuid4())}
 
     c_out = tools["get_customer_details"].invoke({"customer_id": str(customer.id)})
     assert c_out["found"] is True
@@ -164,7 +150,7 @@ def test_tool_execution_and_json_serializability(db_session: Session):
 
 
 def test_invalid_inputs_and_missing_records(db_session: Session):
-    tools = {t.name: t for t in build_business_tools(db=db_session, retriever=MagicMock())}
+    tools = {t.name: t for t in build_business_tools(db=db_session, retriever=MagicMock(), user_id=uuid4())}
 
     # Invalid UUID rejected by Pydantic args_schema
     with pytest.raises(ValidationError):
@@ -184,7 +170,7 @@ def test_invalid_inputs_and_missing_records(db_session: Session):
 
 def test_internal_exception_does_not_leak_details():
     broken_factory = MagicMock(side_effect=RuntimeError("SECRET_DB_PASSWORD_LEAK"))
-    tools = {t.name: t for t in build_business_tools(session_factory=broken_factory)}
+    tools = {t.name: t for t in build_business_tools(session_factory=broken_factory, user_id=uuid4())}
 
     out = tools["get_customer_details"].invoke({"customer_id": str(uuid4())})
     assert out["found"] is False

@@ -62,8 +62,9 @@ class PolicyDocumentService:
         policy_id: UUID,
         file: UploadFile,
         version: Optional[int] = None,
+        user_id: Optional[UUID] = None,
     ) -> PolicyDocument:
-        policy = self.policy_repo.get_by_id(policy_id)
+        policy = self.policy_repo.get_by_id(policy_id, user_id=user_id)
         if policy is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -197,11 +198,16 @@ class PolicyDocumentService:
         skip: int = 0,
         limit: int = 100,
         policy_id: Optional[UUID] = None,
+        user_id: Optional[UUID] = None,
     ) -> list[PolicyDocument]:
-        return self.repo.list_all(skip=skip, limit=limit, policy_id=policy_id)
+        return self.repo.list_all(
+            skip=skip, limit=limit, policy_id=policy_id, user_id=user_id
+        )
 
-    def get_document(self, document_id: UUID) -> PolicyDocument:
-        doc = self.repo.get_by_id(document_id)
+    def get_document(
+        self, document_id: UUID, user_id: Optional[UUID] = None
+    ) -> PolicyDocument:
+        doc = self.repo.get_by_id(document_id, user_id=user_id)
         if doc is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -209,8 +215,10 @@ class PolicyDocumentService:
             )
         return doc
 
-    def delete_document(self, document_id: UUID) -> None:
-        doc = self.get_document(document_id)
+    def delete_document(
+        self, document_id: UUID, user_id: Optional[UUID] = None
+    ) -> None:
+        doc = self.get_document(document_id, user_id=user_id)
         storage_key = doc.storage_key
         storage_backend = doc.storage_backend
 

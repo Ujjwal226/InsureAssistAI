@@ -12,8 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.ai.retrieval.vector_store import ChromaVectorStore
 from app.core.config import settings
-from app.core.database import engine, get_db
-from app.main import app
 from app.models.policy_document import PolicyDocument
 from app.schemas.customer import CustomerCreate
 from app.schemas.policy import PolicyCreate
@@ -23,36 +21,10 @@ from app.services.policy_service import PolicyService
 from app.services.storage import CloudflareR2Storage, LocalStorage, get_document_storage
 
 
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
-
-
-@pytest.fixture()
-def client(db_session: Session):
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app, headers={"Authorization": f"Bearer {settings.API_KEY}"}) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
-
-
-def _seed_policy(db: Session):
+def _seed_policy(db: Session, user_id=None):
     cust = CustomerService(db).create_customer(
-        CustomerCreate(full_name="Storage Test", email=f"st_{uuid4().hex[:8]}@example.com")
+        CustomerCreate(full_name="Storage Test", email=f"st_{uuid4().hex[:8]}@example.com"),
+        user_id=user_id,
     )
     today = date.today()
     return PolicyService(db).create_policy(
@@ -156,8 +128,8 @@ async def test_ingestion_cleanup_duplicate_and_deletion(db_session: Session, tmp
     assert storage.exists(stored_key) is False
 
 
-def test_legacy_record_and_download_endpoint(client: TestClient, db_session: Session, tmp_path: Path, monkeypatch):
-    policy = _seed_policy(db_session)
+def test_legacy_record_and_download_endpoint(client: TestClient, db_session: Session, test_user, tmp_path: Path, monkeypatch):
+    policy = _seed_policy(db_session, user_id=test_user.id)
     legacy = PolicyDocument(
         policy_id=policy.id,
         file_name="legacy.pdf",
@@ -298,8 +270,8 @@ async def test_db_commit_failure_cleans_up_uploaded_object(db_session: Session, 
     assert list((tmp_path / "uploads").rglob("*.pdf")) == []
 
 
-def test_download_resolves_recorded_storage_backend(client: TestClient, db_session: Session, monkeypatch):
-    policy = _seed_policy(db_session)
+def test_download_resolves_recorded_storage_backend(client: TestClient, db_session: Session, test_user, monkeypatch):
+    policy = _seed_policy(db_session, user_id=test_user.id)
     doc = PolicyDocument(
         policy_id=policy.id,
         file_name="r2_doc.pdf",

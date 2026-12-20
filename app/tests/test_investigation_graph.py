@@ -10,9 +10,6 @@ from sqlalchemy.orm import Session
 
 from app.ai.graph.investigation_graph import build_investigation_graph
 from app.ai.llm.groq_provider import LLMProviderError
-from app.core.config import settings
-from app.core.database import engine, get_db
-from app.main import app
 from app.models.claim import Claim
 from app.schemas.claim import ClaimCreate
 from app.schemas.claim_document import ClaimDocumentCreate
@@ -22,33 +19,6 @@ from app.services.claim_service import ClaimService
 from app.services.customer_service import CustomerService
 from app.services.document_service import DocumentService
 from app.services.policy_service import PolicyService
-
-
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
-
-
-@pytest.fixture()
-def client(db_session: Session):
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app, headers={"Authorization": f"Bearer {settings.API_KEY}"}) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
 
 
 def _seed_claim_with_docs(db: Session, complete_docs: bool = True):
@@ -140,7 +110,7 @@ def test_graph_successful_routine_investigation(db_session: Session):
     llm = MagicMock()
     llm.chat_completion.return_value = _valid_llm_json(requires_human_review=False)
 
-    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm)
+    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm, user_id=uuid4())
     res = graph.invoke({"claim_id": str(claim.id), "question": "Investigate coverage and docs."})
     report = res["report"]
 
@@ -156,7 +126,7 @@ def test_graph_successful_routine_investigation(db_session: Session):
 def test_graph_invalid_and_nonexistent_claim(db_session: Session):
     retriever = _mock_retriever("unused")
     llm = MagicMock()
-    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm)
+    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm, user_id=uuid4())
 
     bad_id = graph.invoke({"claim_id": "not-a-uuid", "question": "Investigate"})
     assert bad_id["report"]["investigation_status"] == "failed"
@@ -180,7 +150,7 @@ def test_graph_ownership_mismatch_stops_retrieval(db_session: Session):
 
     retriever = _mock_retriever("unused")
     llm = MagicMock()
-    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm)
+    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm, user_id=uuid4())
     res = graph.invoke({"claim_id": str(claim.id), "question": "Investigate"})
 
     assert res["report"]["investigation_status"] == "failed"
@@ -193,7 +163,7 @@ def test_graph_insufficient_evidence_triggers_escalation(db_session: Session):
     retriever = _mock_retriever(str(policy.id), empty=True)
     llm = MagicMock()
 
-    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm)
+    graph = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm, user_id=uuid4())
     res = graph.invoke({"claim_id": str(claim.id), "question": "Is flood covered?"})
     report = res["report"]
 
@@ -211,7 +181,7 @@ def test_graph_llm_malformed_and_provider_failures(db_session: Session):
     # Malformed JSON -> retries once, then needs_human_review + escalation
     llm_bad = MagicMock()
     llm_bad.chat_completion.return_value = "not valid json"
-    graph_bad = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm_bad)
+    graph_bad = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm_bad, user_id=uuid4())
     res_bad = graph_bad.invoke({"claim_id": str(claim.id), "question": "Investigate"})
     assert res_bad["report"]["investigation_status"] == "needs_human_review"
     assert res_bad["report"]["escalation_created"] is True
@@ -220,21 +190,23 @@ def test_graph_llm_malformed_and_provider_failures(db_session: Session):
     # Rate limit -> needs_human_review + escalation (idempotent, reuses existing open escalation)
     llm_rate = MagicMock()
     llm_rate.chat_completion.side_effect = LLMProviderError("Rate limit exceeded", status_code=429)
-    graph_rate = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm_rate)
+    graph_rate = build_investigation_graph(db=db_session, retriever=retriever, llm_provider=llm_rate, user_id=uuid4())
     res_rate = graph_rate.invoke({"claim_id": str(claim.id), "question": "Investigate"})
     assert res_rate["report"]["investigation_status"] == "needs_human_review"
     assert res_rate["report"]["escalation_created"] is True
 
 
-def test_investigate_endpoint_api(client: TestClient, db_session: Session, monkeypatch):
-    _, policy, claim = _seed_claim_with_docs(db_session, complete_docs=True)
+def test_investigate_endpoint_api(client: TestClient, db_session: Session, test_user, monkeypatch):
+    customer, policy, claim = _seed_claim_with_docs(db_session, complete_docs=True)
+    customer.user_id = test_user.id
+    db_session.commit()
     retriever = _mock_retriever(str(policy.id))
     llm = MagicMock()
     llm.chat_completion.return_value = _valid_llm_json(requires_human_review=False)
 
     monkeypatch.setattr(
         "app.api.v1.endpoints.claims.build_investigation_graph",
-        lambda db: build_investigation_graph(db=db, retriever=retriever, llm_provider=llm),
+        lambda db, user_id=None: build_investigation_graph(db=db, retriever=retriever, llm_provider=llm, user_id=user_id or uuid4()),
     )
 
     resp = client.post(

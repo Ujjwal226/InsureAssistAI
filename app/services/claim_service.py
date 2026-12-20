@@ -28,7 +28,9 @@ class ClaimService:
         self.policy_repo = PolicyRepository(db)
         self.customer_repo = CustomerRepository(db)
 
-    def create_claim(self, payload: ClaimCreate) -> Claim:
+    def create_claim(
+        self, payload: ClaimCreate, user_id: Optional[UUID] = None
+    ) -> Claim:
         existing = self.repo.get_by_claim_number(payload.claim_number)
         if existing is not None:
             raise HTTPException(
@@ -36,14 +38,14 @@ class ClaimService:
                 detail=f"Claim with number '{payload.claim_number}' already exists.",
             )
 
-        customer = self.customer_repo.get_by_id(payload.customer_id)
+        customer = self.customer_repo.get_by_id(payload.customer_id, user_id=user_id)
         if customer is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Customer '{payload.customer_id}' not found.",
             )
 
-        policy = self.policy_repo.get_by_id(payload.policy_id)
+        policy = self.policy_repo.get_by_id(payload.policy_id, user_id=user_id)
         if policy is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -75,6 +77,7 @@ class ClaimService:
         customer_id: Optional[UUID] = None,
         policy_id: Optional[UUID] = None,
         status_filter: Optional[str] = None,
+        user_id: Optional[UUID] = None,
     ) -> list[Claim]:
         return self.repo.list_all(
             skip=skip,
@@ -82,10 +85,11 @@ class ClaimService:
             customer_id=customer_id,
             policy_id=policy_id,
             status=status_filter,
+            user_id=user_id,
         )
 
-    def get_claim(self, claim_id: UUID) -> Claim:
-        claim = self.repo.get_by_id(claim_id)
+    def get_claim(self, claim_id: UUID, user_id: Optional[UUID] = None) -> Claim:
+        claim = self.repo.get_by_id(claim_id, user_id=user_id)
         if claim is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -93,8 +97,13 @@ class ClaimService:
             )
         return claim
 
-    def update_claim_status(self, claim_id: UUID, payload: ClaimStatusUpdate) -> Claim:
-        claim = self.get_claim(claim_id)
+    def update_claim_status(
+        self,
+        claim_id: UUID,
+        payload: ClaimStatusUpdate,
+        user_id: Optional[UUID] = None,
+    ) -> Claim:
+        claim = self.get_claim(claim_id, user_id=user_id)
         allowed = ALLOWED_CLAIM_TRANSITIONS.get(claim.status, set())
         if payload.status not in allowed:
             raise HTTPException(

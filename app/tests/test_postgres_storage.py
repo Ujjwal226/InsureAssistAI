@@ -12,8 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.ai.retrieval.vector_store import ChromaVectorStore
 from app.core.config import settings
-from app.core.database import engine, get_db
-from app.main import app
 from app.models.policy_document_blob import PolicyDocumentBlob
 from app.schemas.customer import CustomerCreate
 from app.schemas.policy import PolicyCreate
@@ -23,36 +21,10 @@ from app.services.policy_service import PolicyService
 from app.services.storage import PostgresDocumentStorage, get_document_storage
 
 
-@pytest.fixture()
-def db_session():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-    try:
-        yield session
-    finally:
-        session.close()
-        transaction.rollback()
-        connection.close()
-
-
-@pytest.fixture()
-def client(db_session: Session):
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app, headers={"Authorization": f"Bearer {settings.API_KEY}"}) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
-
-
-def _seed_policy(db: Session):
+def _seed_policy(db: Session, user_id=None):
     cust = CustomerService(db).create_customer(
-        CustomerCreate(full_name="PG Storage User", email=f"pgst_{uuid4().hex[:8]}@example.com")
+        CustomerCreate(full_name="PG Storage User", email=f"pgst_{uuid4().hex[:8]}@example.com"),
+        user_id=user_id,
     )
     today = date.today()
     return PolicyService(db).create_policy(
@@ -79,11 +51,12 @@ def test_postgres_storage_factory(monkeypatch):
 async def test_postgres_storage_crud_integrity_and_download(
     client: TestClient,
     db_session: Session,
+    test_user,
     tmp_path: Path,
     monkeypatch,
 ):
     monkeypatch.setattr(settings, "DOCUMENT_STORAGE_BACKEND", "postgres")
-    policy = _seed_policy(db_session)
+    policy = _seed_policy(db_session, user_id=test_user.id)
     storage = PostgresDocumentStorage(db=db_session)
     vector_store = ChromaVectorStore(persist_directory=str(tmp_path / "chroma"))
     svc = PolicyDocumentService(db=db_session, vector_store=vector_store, storage=storage)

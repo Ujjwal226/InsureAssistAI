@@ -1,35 +1,7 @@
 from datetime import date, timedelta
 from uuid import uuid4
 
-import pytest
 from fastapi.testclient import TestClient
-
-from app.core.config import settings
-from app.core.database import engine, get_db
-from app.main import app
-from sqlalchemy.orm import Session
-
-
-@pytest.fixture()
-def client():
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-
-    def override_get_db():
-        try:
-            yield session
-        finally:
-            pass
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app, headers={"Authorization": f"Bearer {settings.API_KEY}"}) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    session.close()
-    transaction.rollback()
-    connection.close()
 
 
 def _create_customer(client: TestClient, email: str | None = None) -> dict:

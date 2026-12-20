@@ -16,8 +16,10 @@ class PolicyService:
         self.repo = PolicyRepository(db)
         self.customer_repo = CustomerRepository(db)
 
-    def create_policy(self, payload: PolicyCreate) -> Policy:
-        customer = self.customer_repo.get_by_id(payload.customer_id)
+    def create_policy(
+        self, payload: PolicyCreate, user_id: Optional[UUID] = None
+    ) -> Policy:
+        customer = self.customer_repo.get_by_id(payload.customer_id, user_id=user_id)
         if customer is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -42,11 +44,14 @@ class PolicyService:
         skip: int = 0,
         limit: int = 100,
         customer_id: Optional[UUID] = None,
+        user_id: Optional[UUID] = None,
     ) -> list[Policy]:
-        return self.repo.list_all(skip=skip, limit=limit, customer_id=customer_id)
+        return self.repo.list_all(
+            skip=skip, limit=limit, customer_id=customer_id, user_id=user_id
+        )
 
-    def get_policy(self, policy_id: UUID) -> Policy:
-        policy = self.repo.get_by_id(policy_id)
+    def get_policy(self, policy_id: UUID, user_id: Optional[UUID] = None) -> Policy:
+        policy = self.repo.get_by_id(policy_id, user_id=user_id)
         if policy is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

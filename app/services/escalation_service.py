@@ -57,16 +57,20 @@ class EscalationService:
         limit: int = 100,
         claim_id: Optional[UUID] = None,
         status_filter: Optional[str] = None,
+        user_id: Optional[UUID] = None,
     ) -> list[Escalation]:
         return self.repo.list_all(
             skip=skip,
             limit=limit,
             claim_id=claim_id,
             status=status_filter,
+            user_id=user_id,
         )
 
-    def get_escalation(self, escalation_id: UUID) -> Escalation:
-        escalation = self.repo.get_by_id(escalation_id)
+    def get_escalation(
+        self, escalation_id: UUID, user_id: Optional[UUID] = None
+    ) -> Escalation:
+        escalation = self.repo.get_by_id(escalation_id, user_id=user_id)
         if escalation is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

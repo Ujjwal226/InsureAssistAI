@@ -1,10 +1,12 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 
-
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Health"])
 
 
@@ -29,6 +31,7 @@ def readiness_check(db: Session = Depends(get_db)):
         }
 
     except Exception as exc:
+        logger.exception("Readiness check failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=503,
             detail="Database connection unavailable"
