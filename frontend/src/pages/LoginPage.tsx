@@ -88,6 +88,15 @@ export const LoginPage: React.FC = () => {
               disabled={submitting}
             />
 
+            <div className="flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-electric-blue hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
             <Button
               type="submit"
               variant="primary"

@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     R2_REGION: str = "auto"
     R2_PRESIGNED_URL_EXPIRY_SECONDS: int = 300
 
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USER: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_FROM_EMAIL: Optional[str] = None
+    FRONTEND_URL: str = "http://localhost:5173"
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.APP_ENV.lower() == "production":

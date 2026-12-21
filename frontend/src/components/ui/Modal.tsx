@@ -34,6 +34,10 @@ export const Modal: React.FC<ModalProps> = ({
   const descId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const loadingRef = useRef(loading);
+  onCloseRef.current = onClose;
+  loadingRef.current = loading;
 
   useEffect(() => {
     if (!open) return;
@@ -53,8 +57,8 @@ export const Modal: React.FC<ModalProps> = ({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) {
-        onClose();
+      if (e.key === "Escape" && !loadingRef.current) {
+        onCloseRef.current();
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
@@ -83,7 +87,7 @@ export const Modal: React.FC<ModalProps> = ({
       document.body.style.overflow = prevOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [open, loading, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

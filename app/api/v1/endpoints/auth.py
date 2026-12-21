@@ -20,14 +20,18 @@ from app.core.security import (
     hash_refresh_token,
     verify_password,
 )
+from app.models.password_reset_token import PasswordResetToken
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.schemas.auth import (
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserLoginRequest,
     UserRegisterRequest,
     UserResponse,
 )
+from app.services.email_service import EmailService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -289,3 +293,103 @@ def logout_user(
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.post("/forgot-password")
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    generic_msg = {
+        "detail": "If an account with that email exists, a password reset link has been sent."
+    }
+    user = db.execute(
+        select(User).where(User.email == payload.email)
+    ).scalar_one_or_none()
+
+    if user is None or not user.is_active:
+        return generic_msg
+
+    now = datetime.now(timezone.utc)
+    # Invalidate previous outstanding reset tokens for this user
+    db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+
+    raw_token = generate_refresh_token()
+    reset_row = PasswordResetToken(
+        user_id=user.id,
+        token_hash=hash_refresh_token(raw_token),
+        expires_at=now + timedelta(minutes=30),
+    )
+    db.add(reset_row)
+    db.commit()
+
+    reset_url = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={raw_token}"
+    try:
+        EmailService().send_password_reset_email(user.email, reset_url)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Password reset email delivery is currently unavailable.",
+        )
+
+    return generic_msg
+
+
+@router.post("/reset-password")
+def reset_password(
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = hash_refresh_token(payload.token)
+    reset_row = db.execute(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == token_hash)
+        .with_for_update()
+    ).scalar_one_or_none()
+
+    if reset_row is None or reset_row.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used password reset token.",
+        )
+
+    now = datetime.now(timezone.utc)
+    expires_at = reset_row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        reset_row.used_at = now
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has expired.",
+        )
+
+    user = db.get(User, reset_row.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid password reset token.",
+        )
+
+    user.hashed_password = hash_password(payload.new_password)
+    reset_row.used_at = now
+
+    # Revoke all active refresh token families for this user
+    db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    db.commit()
+    return {"detail": "Password has been reset successfully."}

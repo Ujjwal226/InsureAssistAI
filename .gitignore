@@ -18,3 +18,13 @@ st_vecs.json
 
 frontend/node_modules/
 frontend/dist/
+
+# Generated frontend test artifacts
+frontend/test-results/
+
+# Accidental root npm lockfile
+/package-lock.json
+
+# Playwright test artifacts and accidental root lockfile
+frontend/test-results/
+/package-lock.json
