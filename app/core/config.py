@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     R2_SECRET_ACCESS_KEY: Optional[str] = None
     R2_BUCKET_NAME: Optional[str] = None
     R2_ENDPOINT_URL: Optional[str] = None
+    BREVO_API_KEY: str | None = None
     R2_REGION: str = "auto"
     R2_PRESIGNED_URL_EXPIRY_SECONDS: int = 300
 
