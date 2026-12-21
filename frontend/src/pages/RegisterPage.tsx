@@ -18,6 +18,11 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     if (submitting) return;
 
+    if (!fullName.trim() || !email.trim()) {
+      setError("Full name and email are required.");
+      return;
+    }
+
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
@@ -59,7 +64,7 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <Card>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {error && <AlertBanner variant="error" title="Registration failed" message={error} />}
 
             <Input

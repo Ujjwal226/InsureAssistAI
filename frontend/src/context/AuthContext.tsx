@@ -29,6 +29,24 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+let restorePromise: Promise<TokenResponse> | null = null;
+
+function getOrCreateRestorePromise(): Promise<TokenResponse> {
+  if (!restorePromise) {
+    restorePromise = api
+      .post<TokenResponse>(
+        "/auth/refresh",
+        {},
+        { headers: { "X-Requested-With": "XMLHttpRequest" } }
+      )
+      .then((res) => res.data)
+      .finally(() => {
+        restorePromise = null;
+      });
+  }
+  return restorePromise;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -49,15 +67,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
     async function restoreSession() {
       try {
-        const res = await api.post<TokenResponse>(
-          "/auth/refresh",
-          {},
-          { headers: { "X-Requested-With": "XMLHttpRequest" } }
-        );
+        const data = await getOrCreateRestorePromise();
         if (!active) return;
-        setAccessToken(res.data.access_token);
-        setToken(res.data.access_token);
-        setUser(res.data.user);
+        setAccessToken(data.access_token);
+        setToken(data.access_token);
+        setUser(data.user);
       } catch {
         if (!active) return;
         clearSession();
